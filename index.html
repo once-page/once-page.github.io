@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ONCE — Learning Once, Compressing Everywhere</title>
+  <meta name="description" content="ONCE learns a global visual codebook once and reuses it to compress tokens for every video. Training-free, highest accuracy, lowest latency.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,560;0,650;1,400&family=Source+Serif+4:opsz,wght@8..60,500;8..60,560;8..60,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%230e6b52' width='32' height='32' rx='6'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia' font-size='16' fill='white'%3EO%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#overview">
+      <span class="brand-mark">ONCE</span>
+      <span class="brand-sub">Learn once. Compress everywhere.</span>
+    </a>
+    <nav class="nav" aria-label="Page">
+      <a href="#overview" class="active">Overview</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#examples">Examples</a>
+      <a href="#codebook">Codebook</a>
+      <a href="#citation">Citation</a>
+    </nav>
+    <div class="sidebar-foot">CVPR 2027</div>
+  </aside>
+
+  <main class="main">
+    <div class="wrap">
+      <header id="overview">
+        <p class="kicker">Video token compression</p>
+        <h1>Rethinking video token compression with a global codebook.</h1>
+        <p class="lede">Visual patterns repeat across videos, so the cluster centers that group their tokens can be learned once. ONCE is a training-free plug-in that fits one codebook offline and reuses it to compress every video.</p>
+        <ul class="metrics">
+          <li><strong>7.78×</strong><span>End-to-end speedup on LLaVA-OneVision-7B</span></li>
+          <li><strong>2.69×</strong><span>End-to-end speedup on Qwen3.5-9B</span></li>
+          <li><strong>+3.6</strong><span>Points over the next best method, on average</span></li>
+          <li><strong>1×</strong><span>Codebook per backbone, for every budget</span></li>
+        </ul>
+
+        <figure class="figure">
+          <img src="assets/teaser.png" alt="ONCE learns a reusable codebook from an offline corpus, then replaces a test video's visual tokens with at most B pooled tokens. A scatter plot shows ONCE retaining the most accuracy at the highest end-to-end speedup.">
+          <figcaption>A codebook fit once on a video corpus is the prior for every test video. On LLaVA-OneVision-7B at a budget of 256 tokens, ONCE keeps 94.5% of dense accuracy at a 7.78× end-to-end speedup.</figcaption>
+        </figure>
+
+        <div class="abstract">
+          <h2>Abstract</h2>
+          <p>Video large language models represent videos as dense sequences of visual tokens. Those sequences grow with time and resolution, and much of them is repeated visual pattern. Existing compressors search for redundant tokens in every video from scratch. ONCE instead learns a global codebook from the frozen visual features of a video corpus, then reuses its codewords as cluster centers. Online, it assigns each token to a codeword, cuts the video at content changes, keeps the most frequent codewords in each segment, and refines those groups in a few linear-time iterations. Every output token is the mean of the current video’s own features. On two Video-LLMs and four benchmarks, ONCE has the highest average accuracy at every token budget, and the lowest latency among the compared compressors.</p>
+        </div>
+      </header>
+
+      <section id="method">
+        <h2>Method</h2>
+        <p class="section-lead">Compression is clustering. The grouping decides which evidence survives; the output token is always the mean of features from the video being compressed. The Video-LLM stays frozen.</p>
+
+        <figure class="figure">
+          <img src="assets/pipeline.png" alt="Pipeline diagram. Offline, weighted representatives of a video corpus are fit into a frozen global codebook. Online, each video is looked up, segmented at content changes, reduced to its most frequent codewords, refined, and pooled into at most B tokens for the language model.">
+          <figcaption>Learning once: balanced fitting on weighted representatives yields a frozen codebook. Compressing everywhere: lookup, segmentation, selection, a few refinement steps, then source-feature pooling.</figcaption>
+        </figure>
+
+        <div class="split">
+          <article class="panel">
+            <h3>Learning once</h3>
+            <p>Each video in an offline corpus is summarized by temporally stratified representatives, weighted by how many tokens they stand for. Codewords are then fit under a balanced assignment: frequent patterns spread across many compact codewords, and every codeword is used. Fitting uses only frozen features, with no labels. One codebook then serves every video, budget, and benchmark.</p>
+          </article>
+          <article class="panel">
+            <h3>Compressing everywhere</h3>
+            <p>Because the same codeword means the same visual pattern in every frame, content across time is directly comparable. Segment boundaries move from uniform cuts to nearby content changes, so each part of the video keeps a share of the budget. A few spherical k-means steps move the centers from the corpus codewords toward the current video. No token is dropped, and nothing is compared pairwise.</p>
+          </article>
+        </div>
+
+        <ol class="steps">
+          <li><strong>Lookup.</strong> Assign every token to its nearest codeword.</li>
+          <li><strong>Segment.</strong> Place boundaries at the largest nearby change in codeword composition.</li>
+          <li><strong>Select.</strong> In each segment, keep the most frequent codewords under the budget.</li>
+          <li><strong>Refine.</strong> Three iterations reassign tokens around those centers.</li>
+          <li><strong>Pool.</strong> Each group becomes the mean of its own source features, in temporal order.</li>
+        </ol>
+
+        <ul class="facts">
+          <li><strong>K = 8192</strong>One codebook per backbone, fit on the 0–30s subset of LLaVA-Video-178K. About 90K videos, 400 hours, disjoint from the benchmarks.</li>
+          <li><strong>Minutes to fit</strong>18.3 min for LLaVA-OneVision-7B and 3.8 min for Qwen3.5-9B on one RTX 4090. The codebooks are 112 and 128 MiB.</li>
+          <li><strong>Linear online</strong>Lookup is linear in the number of tokens. Compression is 12.6 ms and 6.2 ms, under 3% of end-to-end latency.</li>
+        </ul>
+      </section>
+
+      <section id="results">
+        <h2>Results</h2>
+        <p class="section-lead">ONCE is applied to frozen LLaVA-OneVision-7B and Qwen3.5-9B, and compared with FastV, FastVID, ForestPrune, and VisionZip at the same budgets. Dense keeps every token.</p>
+
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Backbone">
+            <button type="button" role="tab" data-model="qwen" aria-selected="true">Qwen3.5-9B</button>
+            <button type="button" role="tab" data-model="llava" aria-selected="false">LLaVA-OneVision-7B</button>
+          </div>
+          <p class="note">Accuracy (%). Best compressed result in bold.</p>
+        </div>
+
+        <div class="table-scroll" id="table-qwen">
+          <table>
+            <thead>
+              <tr>
+                <th>B</th><th>Method</th><th>MVBench</th><th>EgoSchema</th><th>Video-MME</th><th>LongVideoBench</th><th>Avg.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="dense"><td></td><td>Dense</td><td>70.2</td><td>70.8</td><td>72.6</td><td>65.4</td><td>69.7</td></tr>
+              <tr class="group"><td colspan="7">32 tokens</td></tr>
+              <tr><td>32</td><td>FastV</td><td>43.6</td><td>37.2</td><td>47.9</td><td>44.4</td><td>43.3</td></tr>
+              <tr><td></td><td>FastVID</td><td>49.8</td><td>44.0</td><td>47.1</td><td>46.1</td><td>46.7</td></tr>
+              <tr><td></td><td>ForestPrune</td><td>53.2</td><td>39.8</td><td>49.4</td><td>45.9</td><td>47.1</td></tr>
+              <tr><td></td><td>VisionZip</td><td>48.4</td><td>40.6</td><td>47.9</td><td class="best">49.5</td><td>46.6</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td class="best">53.3</td><td class="best">48.0</td><td class="best">50.2</td><td>49.1</td><td class="best">50.2</td></tr>
+              <tr class="group"><td colspan="7">64 tokens</td></tr>
+              <tr><td>64</td><td>FastV</td><td>48.7</td><td>38.8</td><td>48.1</td><td>44.6</td><td>45.1</td></tr>
+              <tr><td></td><td>FastVID</td><td>53.4</td><td>48.6</td><td>48.7</td><td>46.7</td><td>49.3</td></tr>
+              <tr><td></td><td>ForestPrune</td><td class="best">57.4</td><td>45.4</td><td>52.4</td><td>47.3</td><td>50.6</td></tr>
+              <tr><td></td><td>VisionZip</td><td>52.8</td><td>47.2</td><td>49.0</td><td class="best">51.2</td><td>50.0</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td>57.0</td><td class="best">53.2</td><td class="best">52.9</td><td>50.8</td><td class="best">53.5</td></tr>
+              <tr class="group"><td colspan="7">128 tokens</td></tr>
+              <tr><td>128</td><td>FastV</td><td>53.9</td><td>40.8</td><td>49.1</td><td>45.8</td><td>47.4</td></tr>
+              <tr><td></td><td>FastVID</td><td>58.1</td><td>53.8</td><td>51.9</td><td>49.8</td><td>53.4</td></tr>
+              <tr><td></td><td>ForestPrune</td><td class="best">61.2</td><td>51.6</td><td>53.5</td><td>47.4</td><td>53.4</td></tr>
+              <tr><td></td><td>VisionZip</td><td>57.1</td><td>50.0</td><td>50.1</td><td class="best">52.1</td><td>52.3</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td>60.3</td><td class="best">57.6</td><td class="best">54.6</td><td>52.0</td><td class="best">56.1</td></tr>
+              <tr class="group"><td colspan="7">256 tokens</td></tr>
+              <tr><td>256</td><td>FastV</td><td>59.9</td><td>44.6</td><td>50.7</td><td>47.0</td><td>50.6</td></tr>
+              <tr><td></td><td>FastVID</td><td>62.5</td><td>56.8</td><td>54.1</td><td>51.9</td><td>56.3</td></tr>
+              <tr><td></td><td>ForestPrune</td><td class="best">64.4</td><td>55.2</td><td>56.3</td><td>48.7</td><td>56.2</td></tr>
+              <tr><td></td><td>VisionZip</td><td>62.5</td><td>52.4</td><td>51.9</td><td class="best">54.2</td><td>55.2</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td>62.4</td><td class="best">61.4</td><td class="best">58.4</td><td class="best">54.2</td><td class="best">59.1</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-scroll" id="table-llava" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>B</th><th>Method</th><th>MVBench</th><th>EgoSchema</th><th>Video-MME</th><th>LongVideoBench</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="dense"><td></td><td>Dense</td><td>55.8</td><td>67.0</td><td>57.4</td><td>55.7</td></tr>
+              <tr class="group"><td colspan="6">32 tokens</td></tr>
+              <tr><td>32</td><td>FastV</td><td>42.3</td><td>32.3</td><td>42.2</td><td>43.9</td></tr>
+              <tr><td></td><td>FastVID</td><td>40.7</td><td>39.6</td><td>43.9</td><td>43.1</td></tr>
+              <tr><td></td><td>ForestPrune</td><td>44.9</td><td>47.8</td><td>45.9</td><td>46.1</td></tr>
+              <tr><td></td><td>VisionZip</td><td>43.5</td><td>43.8</td><td>44.7</td><td>44.1</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td class="best">47.9</td><td class="best">55.2</td><td class="best">48.4</td><td class="best">47.5</td></tr>
+              <tr class="group"><td colspan="6">64 tokens</td></tr>
+              <tr><td>64</td><td>FastV</td><td>42.4</td><td>36.2</td><td>42.8</td><td>43.2</td></tr>
+              <tr><td></td><td>FastVID</td><td>45.1</td><td>49.2</td><td>46.4</td><td>45.0</td></tr>
+              <tr><td></td><td>ForestPrune</td><td>47.7</td><td>52.8</td><td>48.0</td><td>46.4</td></tr>
+              <tr><td></td><td>VisionZip</td><td>44.5</td><td>46.6</td><td>45.9</td><td>45.0</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td class="best">50.6</td><td class="best">57.0</td><td class="best">50.5</td><td class="best">47.9</td></tr>
+              <tr class="group"><td colspan="6">128 tokens</td></tr>
+              <tr><td>128</td><td>FastV</td><td>44.4</td><td>38.4</td><td>43.9</td><td>43.3</td></tr>
+              <tr><td></td><td>FastVID</td><td>49.3</td><td>54.8</td><td>49.4</td><td>47.4</td></tr>
+              <tr><td></td><td>ForestPrune</td><td>49.3</td><td>54.4</td><td>50.3</td><td>47.9</td></tr>
+              <tr><td></td><td>VisionZip</td><td>47.7</td><td>48.8</td><td>47.2</td><td>46.6</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td class="best">52.2</td><td class="best">60.4</td><td class="best">51.7</td><td class="best">49.9</td></tr>
+              <tr class="group"><td colspan="6">256 tokens</td></tr>
+              <tr><td>256</td><td>FastV</td><td>46.8</td><td>43.4</td><td>46.1</td><td>43.9</td></tr>
+              <tr><td></td><td>FastVID</td><td>53.8</td><td>60.4</td><td class="best">53.7</td><td class="best">52.4</td></tr>
+              <tr><td></td><td>ForestPrune</td><td>52.8</td><td>57.2</td><td>52.2</td><td>50.3</td></tr>
+              <tr><td></td><td>VisionZip</td><td>49.0</td><td>52.0</td><td>48.9</td><td>48.5</td></tr>
+              <tr class="once"><td></td><td>ONCE</td><td class="best">55.1</td><td class="best">62.8</td><td>53.4</td><td>51.6</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Accuracy at half the tokens</h3>
+        <p>On Qwen3.5-9B the average lead is 2.7 to 3.1 points at every budget. On LLaVA-OneVision-7B the lead reaches 3.6 points, and at 128 tokens or fewer ONCE is first on all four benchmarks. On both models, ONCE at 64 tokens matches or exceeds every baseline at 128.</p>
+
+        <h3>Latency</h3>
+        <p>Measured on MVBench at a budget of 256. Compression is only the token-reduction step. FastV prunes inside the language model, so that cost sits in time-to-first-token. End-to-end time covers visual encoding, compression, prefill, and decoding. Accuracy is the four-benchmark average relative to Dense.</p>
+
+        <div class="table-scroll">
+          <table id="efficiency">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Tokens</th>
+                <th>Compr.</th>
+                <th>TTFT</th>
+                <th>E2E</th>
+                <th>Speedup</th>
+                <th>Acc.</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group"><td colspan="7">Qwen3.5-9B</td></tr>
+              <tr class="dense"><td>Dense</td><td>4970</td><td>—</td><td>973.6</td><td>1402.8</td><td>1.00×</td><td>100.0</td></tr>
+              <tr><td>FastV</td><td>256</td><td>—</td><td>215.9</td><td>642.8</td><td>2.18×</td><td>72.5</td></tr>
+              <tr><td>FastVID</td><td>256</td><td>10.6</td><td>122.8</td><td>553.7</td><td>2.53×</td><td>80.8</td></tr>
+              <tr><td>ForestPrune</td><td>256</td><td>55.4</td><td>167.5</td><td>594.6</td><td>2.36×</td><td>80.5</td></tr>
+              <tr><td>VisionZip</td><td>256</td><td>10.1</td><td>122.2</td><td>526.3</td><td>2.67×</td><td>79.2</td></tr>
+              <tr class="once"><td>ONCE</td><td>247</td><td class="best">6.2</td><td class="best">117.8</td><td class="best">521.6</td><td class="best">2.69×</td><td class="best">84.7</td></tr>
+              <tr class="group"><td colspan="7">LLaVA-OneVision-7B</td></tr>
+              <tr class="dense"><td>Dense</td><td>23328</td><td>—</td><td>2942.5</td><td>3365.8</td><td>1.00×</td><td>100.0</td></tr>
+              <tr><td>FastV</td><td>256</td><td>—</td><td>249.3</td><td>632.5</td><td>5.32×</td><td>76.4</td></tr>
+              <tr><td>FastVID</td><td>254</td><td>20.2</td><td>61.9</td><td>440.5</td><td>7.64×</td><td>93.4</td></tr>
+              <tr><td>ForestPrune</td><td>256</td><td>2221.2</td><td>2259.4</td><td>2634.9</td><td>1.28×</td><td>90.1</td></tr>
+              <tr><td>VisionZip</td><td>256</td><td>15.2</td><td>56.9</td><td>435.2</td><td>7.73×</td><td>84.1</td></tr>
+              <tr class="once"><td>ONCE</td><td>256</td><td class="best">12.6</td><td class="best">54.4</td><td class="best">432.8</td><td class="best">7.78×</td><td class="best">94.5</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note" style="margin-top:8px">Times in milliseconds. Acc. is percent of dense accuracy.</p>
+      </section>
+
+      <section id="examples">
+        <h2>Examples</h2>
+        <p class="section-lead">Per-segment grouping keeps entities and event order. On a 128-second clip, 76,032 visual tokens become 256.</p>
+
+        <figure class="figure">
+          <img src="assets/avengers.png" alt="A 128 second clip segmented at content changes. One output token tracks Iron Man and another tracks Captain America across frames. ONCE answers a question about the Hulk and recovers event order on a time-reversed clip, matching the dense model.">
+          <figcaption>Qwen3.5-9B, budget 256. Boundaries move from uniform cuts to nearby peaks of content change. One pooled token follows Iron Man, another Captain America. On the time-reversed clip, only ONCE and the dense model report the reversed event order. Prefill is 0.30 s, against 19.6 s for dense.</figcaption>
+        </figure>
+
+        <figure class="figure">
+          <img src="assets/cases.png" alt="A short clip asks what a character does after a line of dialogue. ONCE and the dense model answer that he runs up the stairs. The other compressors answer incorrectly.">
+          <figcaption>Qwen3.5-9B, 32 frames, budget 256. The action that answers the question occupies only the last frames. ONCE keeps it; the other compressors do not.</figcaption>
+        </figure>
+      </section>
+
+      <section id="codebook">
+        <h2>Codebook</h2>
+        <p class="section-lead">The codebook decides the grouping. The video’s own features decide the output. Replacing each group mean with its codeword drops accuracy by 26.4 points on EgoSchema and 19.9 on MVBench.</p>
+
+        <figure class="figure">
+          <img src="assets/codebook-groups.png" alt="Tokens of one segment form islands of similar content, and the selected output tokens cover those islands. The same colors land on coherent regions of two frames. Smaller codebooks built from fewer videos keep group quality and accuracy.">
+          <figcaption>A codebook of 256 entries, fit in 16 seconds from 100 cat videos, applied to an unseen cat video. Groups follow content: the cat occupies its own regions, and 90% of tokens are closer to their own group center than to any other. Codebooks from 1,000 or 10,000 videos stay within 1 point of the full codebook.</figcaption>
+        </figure>
+
+        <div class="two">
+          <div class="prose-card">
+            <h3>A few codewords carry the video</h3>
+            <p>A video occupies a median of 1,316 codewords on EgoSchema and 2,743 on Video-MME, but its tokens concentrate. At a budget of 256, the selected codewords already hold 59% of tokens on the median EgoSchema video and 49% on Video-MME — several times the share if tokens were spread evenly. Refinement assigns the rest.</p>
+            <p>Three refinement iterations add 2.8 points on EgoSchema and 1.5 on MVBench. Clustering each video from scratch needs far more iterations and, on EgoSchema, is less accurate.</p>
+          </div>
+          <figure class="figure">
+            <img src="assets/codebook-active.png" alt="Plot of the share of a video's tokens whose nearest codeword is selected, rising quickly as the budget grows, well above an equal-count baseline.">
+            <figcaption>Share of tokens whose nearest codeword is selected. Qwen3.5-9B, median and interquartile range. Dashed: equal token counts.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="citation">
+        <h2>Citation</h2>
+        <p class="section-lead">The review manuscript lists anonymous authors. Replace the author field when the author list is public.</p>
+        <div class="bib-wrap">
+          <button class="copy" id="copy-bib" type="button">Copy</button>
+          <pre id="bibtex">@inproceedings{once2027,
+  title     = {Rethinking Video Token Compression with a Global Codebook: Learning Once, Compressing Everywhere},
+  author    = {Anonymous},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  year      = {2027}
+}</pre>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
