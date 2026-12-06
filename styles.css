@@ -156,6 +156,30 @@ h1 {
 
 .author-notes .sep { margin: 0 0.45rem; }
 
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.links a {
+  text-decoration: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  padding: 5px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.links a:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .lede {
   margin: 18px 0 0;
   max-width: 42rem;
