@@ -25,7 +25,6 @@
       <a href="#codebook">Codebook</a>
       <a href="#citation">Citation</a>
     </nav>
-    <div class="sidebar-foot">CVPR 2027</div>
   </aside>
 
   <main class="main">
@@ -33,12 +32,27 @@
       <header id="overview">
         <p class="kicker">Video token compression</p>
         <h1>Rethinking video token compression with a global codebook.</h1>
+        <p class="authors">
+          <span>Jiayang He<sup>1*</sup></span>
+          <span>Tianling Xu<sup>1*</sup></span>
+          <span>Diancheng Kang<sup>1</sup></span>
+          <span>Huaide Jiang<sup>1</sup></span>
+          <span>Junyan Bai<sup>1</sup></span>
+          <span>Shaoming Zheng<sup>2†</sup></span>
+          <span>Xuan Song<sup>3†</sup></span>
+        </p>
+        <p class="affiliations">
+          <span><sup>1</sup>Southern University of Science and Technology</span>
+          <span><sup>2</sup>Imperial College London</span>
+          <span><sup>3</sup>Jilin University</span>
+        </p>
+        <p class="author-notes"><sup>*</sup>Equal contribution<span class="sep">·</span><sup>†</sup>Corresponding authors</p>
         <p class="lede">Visual patterns repeat across videos, so the cluster centers that group their tokens can be learned once. ONCE is a training-free plug-in that fits one codebook offline and reuses it to compress every video.</p>
         <ul class="metrics">
-          <li><strong>7.78×</strong><span>End-to-end speedup on LLaVA-OneVision-7B</span></li>
-          <li><strong>2.69×</strong><span>End-to-end speedup on Qwen3.5-9B</span></li>
-          <li><strong>+3.6</strong><span>Points over the next best method, on average</span></li>
-          <li><strong>1×</strong><span>Codebook per backbone, for every budget</span></li>
+          <li><strong data-value="7.78" data-suffix="×">7.78×</strong><span>End-to-end speedup on LLaVA-OneVision-7B</span></li>
+          <li><strong data-value="2.69" data-suffix="×">2.69×</strong><span>End-to-end speedup on Qwen3.5-9B</span></li>
+          <li><strong data-value="3.6" data-prefix="+">+3.6</strong><span>Points over the next best method, on average</span></li>
+          <li><strong data-value="1" data-suffix="×">1×</strong><span>Codebook per backbone, for every budget</span></li>
         </ul>
 
         <figure class="figure">

@@ -92,15 +92,6 @@ body {
   font-weight: 600;
 }
 
-.sidebar-foot {
-  margin-top: auto;
-  padding: 16px 10px 0;
-  font-size: 12px;
-  color: var(--faint);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .main {
   margin-left: var(--sidebar-w);
   padding: 48px 40px 96px;
@@ -125,6 +116,45 @@ h1 {
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
+
+.authors {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.15rem;
+  row-gap: 0.15rem;
+  margin: 16px 0 0;
+  font-size: 16.5px;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.authors sup,
+.affiliations sup,
+.author-notes sup {
+  font-size: 0.68em;
+  font-weight: 650;
+  color: var(--accent);
+  margin-left: 1px;
+  line-height: 0;
+}
+
+.affiliations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.15rem;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.author-notes {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+.author-notes .sep { margin: 0 0.45rem; }
 
 .lede {
   margin: 18px 0 0;
@@ -279,6 +309,17 @@ figcaption {
   place-items: center;
 }
 
+.steps.is-pending li {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.steps.is-pending li.is-lit {
+  opacity: 1;
+  transform: none;
+}
+
 .steps strong { font-weight: 650; }
 
 .facts {
@@ -338,6 +379,15 @@ figcaption {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--paper);
+}
+
+.table-scroll.fade-in {
+  animation: table-in 0.4s ease both;
+}
+
+@keyframes table-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 table {
@@ -467,7 +517,7 @@ tr.once td {
     flex: 0 0 auto;
   }
 
-  .brand-sub, .sidebar-foot { display: none; }
+  .brand-sub { display: none; }
 
   .nav {
     flex-direction: row;
@@ -500,4 +550,13 @@ tr.once td {
 @media (max-width: 560px) {
   .metrics { grid-template-columns: 1fr 1fr; }
   .toolbar { align-items: flex-start; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-scroll.fade-in { animation: none; }
+  .steps.is-pending li {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
